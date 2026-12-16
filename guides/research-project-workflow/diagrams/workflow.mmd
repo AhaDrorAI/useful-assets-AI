@@ -1,0 +1,45 @@
+---
+title: Set up AI-assisted research
+config:
+  theme: base
+  fontFamily: 'Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Arial, Noto Sans Hebrew, sans-serif'
+    fontSize: '15px'
+    edgeLabelBackground: '#ffffff'
+    primaryTextColor: '#14283a'
+    lineColor: '#50657a'
+  flowchart:
+    curve: linear
+    nodeSpacing: 34
+    rankSpacing: 36
+    wrappingWidth: 260
+---
+flowchart TB
+    accTitle: Set up AI-assisted research
+    A["<b>Interview the researcher</b><br/>Question, source material, first useful result and a check"]
+    B["<b>Start with one real task</b><br/>Use Claude or your current assistant. Add NotebookLM for a source set if useful."]
+    C{"Need a reusable workspace?"}
+    D["Keep the prompt, inputs and first result"]
+    E{"Can the agent run commands here?"}
+    F["Save the setup plan and commands for a local agent"]
+    G["<b>Create or adapt the workspace</b><br/>Reuse what exists. Install only the dependencies this task needs."]
+    H["<b>Run the first task and challenge the result</b><br/>Reproduce a baseline. Use a control, independent calculation or source check."]
+    I{"What did the check show?"}
+    J["Record the result and the check"]
+    K["Save the failed or inconclusive run and check a different assumption"]
+    L["<b>Choose the next research step</b><br/>Save evidence, update the brief and continue"]
+    A --> B --> C
+    C -->|"No"| D --> H
+    C -->|"Yes"| E
+    E -->|"No"| F
+    F -.-> G
+    E -->|"Yes"| G --> H --> I
+    I -->|"Supports result"| J --> L
+    I -->|"Fails or remains unclear"| K --> L
+    classDef task fill:#eaf3fa,stroke:#5082a3,stroke-width:1.5px,color:#14283a
+    classDef decision fill:#fff3dc,stroke:#b57a23,stroke-width:1.5px,color:#482e0e
+    classDef output fill:#e8f4ed,stroke:#4a8362,stroke-width:1.5px,color:#183a26
+    class A,B,G,H task
+    class C,E,I decision
+    class D,F,J,K,L output

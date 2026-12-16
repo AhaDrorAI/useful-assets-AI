@@ -58,6 +58,7 @@ In Claude Desktop and Cowork, refresh the marketplace from the same Plugins scre
 | [cv-story-builder](current/skills/cv-story-builder/SKILL.md) | Builds a tailored CV from a job post and candidate source files. |
 | [agent-onboarding-wizard](current/skills/agent-onboarding-wizard/SKILL.md) | Sets up a safe AI coding environment after installing Claude Code or Codex. |
 | [new-project-from-prd](current/skills/new-project-from-prd/SKILL.md) | Turns a PRD or product idea into a project an agent can build. |
+| [research-project-workflow](current/skills/research-project-workflow/SKILL.md) | Interviews the researcher, sets up a workspace, installs project dependencies, and runs the first reproducible check. [Researcher guide](guides/research-project-workflow/README.md) |
 | [startup-free-traffic](current/skills/startup-free-traffic/SKILL.md) | Organic, zero-budget traffic and launch strategy for early-stage startups. |
 | [google-play-publishing](current/skills/google-play-publishing/SKILL.md) | Walks through publishing an Android app on Google Play. |
 | [security-audit](current/skills/security-audit/SKILL.md) | Security audit for AI-built web apps (Next.js, Netlify, Supabase): maps the attack surface, checks live RLS, grants and functions, proves each hole without changing data, then fixes and re-verifies. |
@@ -79,5 +80,6 @@ An English pattern list does not fire on Hebrew, so running it on Hebrew would r
 - [AI agent repo advisor, English](guides/ai-agent-repo-advisor.en.html)
 - [AI agent repo advisor, Hebrew](guides/ai-agent-repo-advisor.he.html)
 - [AI agent repo operating guide](guides/ai-agent-repo-operating-guide.md)
+- [AI-assisted research project workflow](guides/research-project-workflow/README.md) · [Hebrew guide](guides/research-project-workflow/GUIDE.he.md)
 
 Maintainers: [docs/maintaining.md](docs/maintaining.md).
