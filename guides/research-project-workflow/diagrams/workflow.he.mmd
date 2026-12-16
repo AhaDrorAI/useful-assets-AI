@@ -1,0 +1,46 @@
+---
+title: תרשים עבודה למחקר עם בינה מלאכותית
+config:
+  theme: base
+  fontFamily: 'Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Arial, Noto Sans Hebrew, sans-serif'
+    fontSize: '15px'
+    edgeLabelBackground: '#ffffff'
+    primaryTextColor: '#14283a'
+    lineColor: '#50657a'
+  themeCSS: '.nodeLabel, .edgeLabel, .flowchartTitleText { direction: rtl; unicode-bidi: plaintext; }'
+  flowchart:
+    curve: linear
+    nodeSpacing: 34
+    rankSpacing: 36
+    wrappingWidth: 260
+---
+flowchart TB
+    accTitle: תרשים עבודה למחקר עם בינה מלאכותית
+    A["<b>ראיון קצר עם החוקר</b><br/>שאלה, מקורות או נתונים, תוצאה ראשונה ודרך לבדוק אותה"]
+    B["<b>מתחילים במשימה אחת</b><br/>אפשר לעבוד בקלוד ולהוסיף את NotebookLM לעבודה עם מקורות"]
+    C{"צריך סביבת עבודה לשימוש חוזר?"}
+    D["שומרים את הבקשה, הקלט והתוצאה הראשונה"]
+    E{"הסוכן יכול להריץ פקודות בתיקייה?"}
+    F["שומרים את תוכנית ההקמה והפקודות להעברה לסוכן מקומי"]
+    G["<b>מקימים או מתאימים את סביבת העבודה</b><br/>משתמשים במה שכבר יש ומתקינים את מה שחסר למשימה"]
+    H["<b>מריצים את המשימה ובודקים את התוצאה</b><br/>משחזרים תוצאה ידועה ובודקים מול בקרה, חישוב נוסף או מקור"]
+    I{"מה הראתה הבדיקה?"}
+    J["מתעדים את התוצאה ואת הבדיקה"]
+    K["שומרים את ההרצה ובודקים הסבר או הנחה אחרים"]
+    L["<b>בוחרים את הצעד הבא</b><br/>שומרים את הראיות, מעדכנים את תוכנית המחקר וממשיכים"]
+    A --> B --> C
+    C -->|"לא"| D --> H
+    C -->|"כן"| E
+    E -->|"לא"| F
+    F -.-> G
+    E -->|"כן"| G --> H --> I
+    I -->|"תומכת בתוצאה"| J --> L
+    I -->|"התוצאה כשלה או עדיין לא ברורה"| K --> L
+    classDef task fill:#eaf3fa,stroke:#5082a3,stroke-width:1.5px,color:#14283a
+    classDef decision fill:#fff3dc,stroke:#b57a23,stroke-width:1.5px,color:#482e0e
+    classDef output fill:#e8f4ed,stroke:#4a8362,stroke-width:1.5px,color:#183a26
+    class A,B,G,H task
+    class C,E,I decision
+    class D,F,J,K,L output
