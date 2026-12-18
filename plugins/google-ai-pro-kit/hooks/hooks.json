@@ -1,0 +1,55 @@
+{
+  "description": "google-ai-pro-kit: confirm before spending, track kit-created Colab runtimes, delete them at session end.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_google-ai-pro-kit_colab__create_runtime|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-spend-gate.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__plugin_google-ai-pro-kit_colab__(create_runtime|delete_runtime)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-colab-ledger.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-session-start.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-session-end.mjs"],
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  }
+}
