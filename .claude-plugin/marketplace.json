@@ -26,7 +26,23 @@
         "architecture",
         "security"
       ],
-      "skills": ["./current/skills"]
+      "skills": [
+        "./current/skills"
+      ]
+    },
+    {
+      "name": "google-ai-pro-kit",
+      "source": "./plugins/google-ai-pro-kit",
+      "description": "Use your Google AI Pro plan from Claude Code: Colab GPUs, the monthly Gemini API credit (official gemini-api CLI) and Gemini Notebook. Asks before anything that costs; always deletes Colab runtimes.",
+      "category": "productivity",
+      "tags": [
+        "google",
+        "gemini",
+        "colab",
+        "gpu",
+        "notebook",
+        "mcp"
+      ]
     }
   ]
 }

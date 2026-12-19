@@ -1,0 +1,31 @@
+{
+  "name": "google-ai-pro-kit",
+  "displayName": "Google AI Pro Kit",
+  "version": "0.1.0",
+  "description": "Use your personal Google AI Pro plan from Claude Code: Colab GPUs (official Colab MCP), the monthly Gemini API credit through the official gemini-api CLI, and Gemini Notebook (official MCP). Asks before anything that costs, and always deletes Colab runtimes.",
+  "author": {
+    "name": "Dror Moshe Aharoni",
+    "url": "https://github.com/AhaDrorAI"
+  },
+  "homepage": "https://github.com/AhaDrorAI/useful-assets-AI/tree/main/plugins/google-ai-pro-kit",
+  "repository": "https://github.com/AhaDrorAI/useful-assets-AI",
+  "license": "MIT",
+  "keywords": [
+    "google",
+    "gemini",
+    "colab",
+    "gpu",
+    "notebook",
+    "mcp",
+    "ai-pro"
+  ],
+  "network": {
+    "hosts": [
+      "oauth2.googleapis.com",
+      "colaboratory.googleapis.com",
+      "notebook.googleapis.com",
+      "serviceusage.googleapis.com",
+      "generativelanguage.googleapis.com"
+    ]
+  }
+}

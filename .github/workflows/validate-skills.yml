@@ -54,6 +54,22 @@ jobs:
           path: dist/*.zip
           retention-days: 14
 
+  google-ai-pro-kit:
+    # Unit and hook tests for plugins/google-ai-pro-kit. No network or Google account needed.
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test the kit's scripts and hooks
+        run: node --test plugins/google-ai-pro-kit/tests/kit.test.mjs
+
   release:
     # Only on a version tag: git tag v1.2.0 && git push --tags
     if: startsWith(github.ref, 'refs/tags/v')

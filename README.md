@@ -63,7 +63,15 @@ In Claude Desktop and Cowork, refresh the marketplace from the same Plugins scre
 | [google-play-publishing](current/skills/google-play-publishing/SKILL.md) | Walks through publishing an Android app on Google Play. |
 | [security-audit](current/skills/security-audit/SKILL.md) | Security audit for AI-built web apps (Next.js, Netlify, Supabase): maps the attack surface, checks live RLS, grants and functions, proves each hole without changing data, then fixes and re-verifies. |
 
-Claude Code, Desktop, and Cowork load these through the plugin. Codex and ChatGPT use the same folders from `current/skills`. Packaged `.zip` files are built by CI and attached to [GitHub Releases](https://github.com/AhaDrorAI/useful-assets-AI/releases) when a version is tagged.
+Claude Code, Desktop, and Cowork load these through the plugin. Codex and ChatGPT use the same folders from `current/skills`.
+
+## Other plugins in this marketplace
+
+| Plugin | What it does |
+|---|---|
+| [google-ai-pro-kit](plugins/google-ai-pro-kit/README.md) | Uses a personal Google AI Pro plan from Claude Code: Colab GPUs (official Colab MCP), the monthly Gemini API credit (official `gemini-api` CLI) and Gemini Notebook (official MCP). Asks before anything that costs, and deletes every Colab runtime it starts. Claude Code only. Install: `/plugin install google-ai-pro-kit@aha-dror-ai` |
+
+Unlike the skills above, it is a separate plugin with MCP servers, hooks and scripts, so it lives in `plugins/` rather than `current/`. Packaged `.zip` files are built by CI and attached to [GitHub Releases](https://github.com/AhaDrorAI/useful-assets-AI/releases) when a version is tagged.
 
 ## How the skills are structured
 
@@ -83,3 +91,7 @@ An English pattern list does not fire on Hebrew, so running it on Hebrew would r
 - [AI-assisted research project workflow](guides/research-project-workflow/README.md) · [Hebrew guide](guides/research-project-workflow/GUIDE.he.md)
 
 Maintainers: [docs/maintaining.md](docs/maintaining.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

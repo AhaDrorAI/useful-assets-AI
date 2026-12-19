@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "colab": {
+      "type": "http",
+      "url": "https://colaboratory.googleapis.com/mcp",
+      "headersHelper": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/google-headers.mjs\" colab \"${CLAUDE_PLUGIN_DATA}\"",
+      "timeout": 700000
+    },
+    "notebook": {
+      "type": "http",
+      "url": "https://notebook.googleapis.com/mcp",
+      "headersHelper": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/google-headers.mjs\" notebook \"${CLAUDE_PLUGIN_DATA}\""
+    }
+  }
+}
