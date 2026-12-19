@@ -21,6 +21,6 @@ Use this when Gemini adds something: long video, long audio, YouTube, or very la
 
 Files over ~14 MB: `gemini-api files upload FILE` first, then `-i files/ID`. Run `gemini-api files delete ID` when done (see the rules file).
 
-Save long answers to a file (`> gemini-output/NAME.md`) and give the user the key points.
+Run the dry run without any `>` redirection: a shell writes `>` targets before the command starts, so a preview would wipe an existing file. For a long answer, take the paid call's output as it comes back to you and, only after the call succeeds, save it with your file-writing tool to `gemini-output/NAME.md` (create the folder if needed). Give the user the key points.
 
 Done when the user has the answer and any uploaded `files/ID` is deleted.

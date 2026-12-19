@@ -19,7 +19,7 @@ Show the source list (title, type, why it is in). Sources can't be deleted throu
 
 ## 2. Create or reuse the notebook
 
-Use `list_notebooks` to avoid a duplicate. Otherwise call `create_notebook` with `{ "notebook": { "displayName": "TITLE" } }`. Keep the returned name (`notebooks/…`).
+Use `list_notebooks`, following `nextPageToken` until it is empty, to avoid a duplicate (results come 50 per page). Otherwise call `create_notebook` with `{ "notebook": { "displayName": "TITLE" } }`. Keep the returned name (`notebooks/…`).
 
 ## 3. Add sources
 

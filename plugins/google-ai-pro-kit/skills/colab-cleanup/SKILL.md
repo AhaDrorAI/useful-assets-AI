@@ -11,7 +11,8 @@ description: Find and delete Colab runtimes that are still using compute units â
    ```
    (The colab MCP tool `list_runtimes` gives the same list if the script fails.)
 2. **Kit-created runtimes** (`createdByKit: true`): delete them.
-   - If one belongs to another session that may still be working (`kitSession` differs from this session, created in the last few hours), ask first: "Is another Claude Code window still using it?"
+   - Delete without asking only those from **this** session.
+   - If `kitSession` differs from this session or is unknown, ask before deleting, whatever its age: "Is another Claude Code window still using it?" Long jobs can run for many hours.
    - Command: `node "${CLAUDE_PLUGIN_ROOT}/scripts/colab-runtimes.mjs" delete --data "${CLAUDE_PLUGIN_DATA}" runtimes/ID ...`
 3. **Other runtimes** (opened in the browser, or by another tool): list them with their spec and age, and say they use compute units. Delete one only when the user names it and says yes. Deleting wipes its files, so ask whether anything on it needs saving first.
 4. **Confirm**: run `list` again.

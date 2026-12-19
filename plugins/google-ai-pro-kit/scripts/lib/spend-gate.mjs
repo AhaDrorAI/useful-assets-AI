@@ -3,6 +3,7 @@
 // null means "no opinion" and leaves Claude Code's normal permissions alone.
 
 import { isKitTool } from "./hook-io.mjs";
+import { RUNTIME_ID_RE } from "./ledger.mjs";
 
 // gemini-api subcommands that bill the Gemini API on every run.
 const PAID = new Set(["image", "video", "tts", "music", "analyze", "transcribe", "generate", "decide"]);
@@ -24,7 +25,9 @@ const HINT = {
   "voices replicate": "custom voice cloning (cost not published; treat as paid)",
 };
 
-const GEMINI_RE = /(?:^|[\s;&|()`'"])(?:[^\s;&|()`'"]*[\\/])?gemini-api(?:\.exe)?(?=\s|$)([^;&|\n]*)/g;
+// Matches gemini-api, gemini-api.exe, a path to either, and a quoted path
+// such as "C:\\Program Files\\gemini\\gemini-api.exe" (the closing quote is eaten).
+const GEMINI_RE = /(?:^|[\s;&|()`'"])(?:[^;&|()`'"\n]*[\\/])?gemini-api(?:\.exe)?["']?(?=\s|$)([^;&|\n]*)/g;
 
 /** Split one gemini-api invocation's argument text into words (rough, quote-aware). */
 function words(argText) {
@@ -84,9 +87,19 @@ export function decide(input) {
   const ti = input.tool_input || {};
 
   if (isKitTool(tool, "colab", "create_runtime")) {
+    // The kit always chooses the runtime ID, so the runtime can be recorded
+    // before it exists and deleted even if the create times out.
+    const id = typeof ti.runtimeId === "string" ? ti.runtimeId : "";
+    if (!RUNTIME_ID_RE.test(id)) {
+      return {
+        decision: "deny",
+        reason: 'google-ai-pro-kit: call create_runtime again with a "runtimeId" you choose, so the kit can track and delete the runtime: "kit-" plus 8 random lowercase hex characters, e.g. "kit-3f9a1c7e" (lowercase letters, digits and hyphens; starts with a letter; at most 63 characters). Keep the same requestId rule as before.',
+      };
+    }
     const spec = ti.runtime && ti.runtime.runtimeSpec ? JSON.stringify(ti.runtime.runtimeSpec) : "unspecified spec";
     return {
       decision: "ask",
+      pending: `runtimes/${id}`,
       reason: `Start a Colab runtime (${spec}). It uses your monthly Colab compute units every minute it exists, until it is deleted. The kit deletes it when this session ends. Approve to start it.`,
     };
   }

@@ -245,3 +245,28 @@ Changes since 2026-12-07, all [Certain] unless tagged:
   - With a stub helper, it accepted the JSON headers and connected to both real Google endpoints.
   - Without a sign-in, the real helper fails cleanly.
   - Hooks could not run live here (this sandbox turns plugin hooks off). They are tested by feeding them Claude Code's documented hook input.
+
+---
+
+## 8. Review fixes, 2026-12-19
+
+Devin's automated review of PR #6 raised 10 points. Each was checked against the code, the live tool definitions and the Claude Code docs before fixing:
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| 1 | ADC login leaves the gcloud command line signed out, so `gcloud projects list` / `services enable` fail | Real | `kit-project.mjs` lists projects and enables APIs with the kit's own sign-in; `gcloud auth login` remains as the fallback |
+| 2 | An existing Gemini key from another project bills that project | Real | Doctor shows a "key project" note; kit-setup step 9 always asks the user to confirm the key's project |
+| 3 | Cleanup deleted another session's older runtime without asking | Real | Asks for any runtime from another session, whatever its age |
+| 4 | A timed-out create escaped the ledger | Real | The gate requires a caller-chosen `runtimeId` (supported by Colab) and records it as pending before the call; SessionEnd deletes pending ones too |
+| 5 | Concurrent ledger read-modify-write could lose entries | Real (rare) | One file per runtime; test with 12 parallel writers |
+| 6 | An interrupted download destroyed an existing file | Real | Temp file + rename; tested against a server that cuts the connection |
+| 7 | `> file` with `--dry-run` wiped saved reports | Real | Skill saves only after the paid call succeeds, with the file tool |
+| 8 | Notebook/source lookups ignored pagination | Real | Skills follow `nextPageToken`; shared notebooks kept in the search |
+| 9 | Colab results expose live runtime proxy tokens to the assistant | Real | PostToolUse `updatedToolOutput` hides `connectionInfo.token` in every Colab result |
+| 10 | A quoted path to gemini-api skipped the spend gate | Real | Regex accepts quoted paths with spaces; tests for Windows and POSIX forms |
+
+Found in the own review pass:
+- A hook whose executable can't start is a non-blocking error by default, so the gate failed open without Node. The create_runtime gate now sets `onFailure: "block"`. The Bash gate stays non-blocking so a missing Node does not block every shell command.
+- Failed MCP calls fire `PostToolUseFailure`, not `PostToolUse`. The kit now handles both.
+- A create that is still provisioning is not listed yet. Cleanup and SessionEnd keep such "pending" records for 30 minutes instead of treating "not found" as gone.
+- An identical create retry (Google's advice after `DEADLINE_EXCEEDED`) no longer prompts twice. It skips the prompt only when the first call really ran, never after a declined prompt.

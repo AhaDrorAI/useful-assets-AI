@@ -7,7 +7,7 @@
 
 import { dataDirFrom, fail, KitError } from "./lib/google-auth.mjs";
 import { listRuntimes, deleteRuntime } from "./lib/colab-rest.mjs";
-import { readLedger, removeRuntimes } from "./lib/ledger.mjs";
+import { readLedger, removeRuntimes, mayStillBeCreating } from "./lib/ledger.mjs";
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -41,8 +41,9 @@ try {
       createTime: r.createTime || null,
     }));
     const liveNames = new Set(live.map((r) => r.name));
-    const ledgerOnly = ledger.runtimes.filter((r) => !liveNames.has(r.name)).map((r) => r.name);
-    process.stdout.write(JSON.stringify({ runtimes: rows, ledgerEntriesAlreadyGone: ledgerOnly }, null, 2) + "\n");
+    const ledgerOnly = ledger.runtimes.filter((r) => !liveNames.has(r.name) && !mayStillBeCreating(r)).map((r) => r.name);
+    const stillCreating = ledger.runtimes.filter((r) => !liveNames.has(r.name) && mayStillBeCreating(r)).map((r) => r.name);
+    process.stdout.write(JSON.stringify({ runtimes: rows, ledgerEntriesAlreadyGone: ledgerOnly, kitCreatesPossiblyInProgress: stillCreating }, null, 2) + "\n");
     if (ledgerOnly.length && dataDir) removeRuntimes(dataDir, ledgerOnly);
   } else if (cmd === "delete") {
     if (!names.length) throw new KitError("USAGE", "Name at least one runtime, e.g. runtimes/abc123.");

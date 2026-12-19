@@ -62,7 +62,7 @@ try {
   add("google-signin-file", true, `found (${adc.type || "unknown type"}) at ${adcPath()}`);
   project = quotaProject(adc, readKitConfig(dataDir));
   add("quota-project", !!project, project ? project : "not set",
-    project ? null : "gcloud auth application-default set-quota-project YOUR_PROJECT_ID  (or kit-setup step 4)");
+    project ? null : "kit-setup step 4 (kit-config.mjs set-project YOUR_PROJECT_ID)");
   const t = await getAccessToken({ adc });
   token = t.token;
   scopes = t.scopes;
@@ -127,6 +127,10 @@ if (!quick) {
     const ok = !!src && !/unset/.test(src);
     add("gemini-api-key", ok, ok ? `stored (source: ${src.replace(/"/g, "")})` : "no key stored",
       ok ? null : "in your own terminal (not in chat): gemini-api auth login");
+    if (ok) {
+      add("gemini-key-project", null, `cannot be checked automatically: make sure the stored key belongs to ${project || "the kit's project"}`,
+        "aistudio.google.com/api-keys lists the project of each key; if it is another project, run gemini-api auth login in your own terminal and pick a key from the kit's project");
+    }
   }
 }
 

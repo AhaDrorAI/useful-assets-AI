@@ -57,12 +57,18 @@ You can call a skill by name (`/google-ai-pro-kit:gemini-image`) or just ask ("m
 ## Safety
 
 - **Spend gate**: before a Colab runtime starts or a paid `gemini-api` command runs, Claude Code shows a confirmation prompt with an estimate. Free previews (`--dry-run`), status checks and polling pass without a prompt.
-- **Runtime cleanup**: the kit records every Colab runtime it creates. The job skill deletes it when the job ends, even after an error. When the Claude Code session ends, a hook deletes any it missed. A crash or power cut skips that hook; the next session then warns you, and `colab-cleanup` deletes them. Runtimes you open yourself in the browser are never deleted without your yes.
+- **Runtime cleanup**:
+  - The kit picks each runtime's ID itself and records it *before* asking Colab to create it, so even a create that times out is tracked.
+  - The job skill deletes the runtime when the job ends, even after an error. When the Claude Code session ends, a hook deletes any it missed.
+  - A crash or power cut skips that hook; the next session then warns you, and `colab-cleanup` deletes them.
+  - Runtimes you open yourself in the browser, or that another Claude Code window is using, are never deleted without your yes.
+- **Runtime tokens hidden**: Colab's tool results include a live access token for each runtime. The kit hides it before Claude sees it; file transfers fetch it on their own.
 - **Keys and tokens**:
   - You sign in to Google with `gcloud` in your own terminal. gcloud keeps the sign-in in its own file.
   - The kit makes short-lived access tokens from it in memory when it connects, and never writes them anywhere.
   - Your Gemini key lives in the Windows Credential Manager (or macOS Keychain), put there by `gemini-api auth login`, which you run yourself.
   - The spend gate blocks any command that would put a key on a command line.
+- **Node.js is part of the safety net**: the hooks run on Node. If Node is missing, the kit blocks Colab runtime creation outright rather than letting it through unchecked. Paid `gemini-api` calls then rely on the skills asking you in chat.
 
 Estimates and allowances: [docs/costs.md](docs/costs.md). Your real balances: Colab's resources panel, AI Studio → Billing, and AI Studio → Spend.
 
@@ -87,6 +93,10 @@ If a step fails, `kit-status` names the fix.
 
 - The kit sends your requests and the files you choose straight to Google's APIs: Colab, Gemini API and Gemini Notebook, under Google's terms for your account. Nothing goes to any other service.
 - It stores only non-secret settings (your project ID, a list of runtime names it created, a cleanup log) in Claude Code's plugin data folder.
+
+## License
+
+MIT, see [LICENSE](../../LICENSE).
 
 ## Development
 

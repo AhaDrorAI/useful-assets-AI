@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { decide, classifyGeminiCommand } from "../scripts/lib/spend-gate.mjs";
 import { parseMcpTool } from "../scripts/lib/hook-io.mjs";
 import { findRuntimeName, isErrorResponse, addRuntime, removeRuntimes, readLedger } from "../scripts/lib/ledger.mjs";
+import { redactToolResponse, HIDDEN } from "../scripts/lib/redact.mjs";
 import { adcPath, getAccessToken, googleHeaders, quotaProject, SCOPE, LOGIN_COMMAND } from "../scripts/lib/google-auth.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,10 +29,19 @@ test("parseMcpTool splits plugin, server and tool", () => {
 // ---------- spend gate ----------
 const bash = (command) => decide({ tool_name: "Bash", tool_input: { command } }).decision;
 
-test("spend gate asks before creating a Colab runtime", () => {
-  const r = decide({ tool_name: `${KIT}create_runtime`, tool_input: { runtime: { runtimeSpec: { accelerator: "L4" } } } });
+test("spend gate asks before creating a Colab runtime and names the pending runtime", () => {
+  const r = decide({ tool_name: `${KIT}create_runtime`, tool_input: { runtimeId: "kit-3f9a1c7e", runtime: { runtimeSpec: { accelerator: "L4" } } } });
   assert.equal(r.decision, "ask");
   assert.match(r.reason, /L4/);
+  assert.equal(r.pending, "runtimes/kit-3f9a1c7e");
+});
+
+test("spend gate refuses create_runtime without a valid caller-chosen runtimeId", () => {
+  for (const id of [undefined, "", "Kit-ABC", "1abc", "kit_abc", "kit-", "a".repeat(64)]) {
+    const r = decide({ tool_name: `${KIT}create_runtime`, tool_input: { runtimeId: id, runtime: {} } });
+    assert.equal(r.decision, "deny", String(id));
+    assert.match(r.reason, /runtimeId/);
+  }
 });
 
 test("spend gate ignores other plugins' create_runtime and free Colab tools", () => {
@@ -55,6 +65,9 @@ test("spend gate asks for every paid gemini-api command", () => {
     "cd out && gemini-api image cat",
     'C:\\Users\\dror\\bin\\gemini-api.exe tts "hello"',
     "& gemini-api.exe image cat",
+    '"C:\\Program Files\\gemini\\gemini-api.exe" image cat',
+    '& "C:\\Program Files\\gemini\\gemini-api.exe" tts -f s.txt',
+    "'/opt/gemini tools/gemini-api' video waves",
   ]) assert.equal(bash(c), "ask", c);
 });
 
@@ -101,6 +114,19 @@ test("findRuntimeName reads names from MCP content blocks", () => {
   assert.equal(findRuntimeName([{ type: "text", text: '{"name":"runtimes/r-123_x","connectionInfo":{}}' }]), "runtimes/r-123_x");
   assert.equal(findRuntimeName({ name: "runtimes/abc" }), "runtimes/abc");
   assert.equal(findRuntimeName("nothing here"), null);
+});
+
+test("redaction hides runtime proxy tokens in MCP results, in any nesting", () => {
+  const text = JSON.stringify({ runtimes: [{ name: "runtimes/a", connectionInfo: { url: "https://x", token: "SECRET-1" } }] });
+  const out = redactToolResponse([{ type: "text", text }]);
+  assert.ok(out);
+  assert.doesNotMatch(JSON.stringify(out), /SECRET-1/);
+  assert.ok(out[0].text.includes(HIDDEN));
+  assert.ok(out[0].text.includes("https://x")); // the rest is untouched
+  const obj = redactToolResponse({ content: [{ type: "text", text }], structuredContent: { connectionInfo: { token: "SECRET-2" } } });
+  assert.ok(Array.isArray(obj));
+  assert.doesNotMatch(JSON.stringify(obj), /SECRET/);
+  assert.equal(redactToolResponse([{ type: "text", text: '{"name":"runtimes/a"}' }]), null);
 });
 
 test("ledger add/remove round-trips and ignores duplicates", () => {
@@ -176,16 +202,59 @@ test("hook: spend gate fails closed on garbage input", () => {
   assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, "ask");
 });
 
-test("hook: ledger records successful creates and drops only successful deletes", () => {
+test("hook: the gate records a pending runtime before create runs", () => {
   const d = tmp();
-  runHook("hook-colab-ledger.mjs", { session_id: "S", tool_name: `${KIT}create_runtime`, tool_input: { runtime: { runtimeSpec: { accelerator: "T4" } } }, tool_response: [{ type: "text", text: '{"name":"runtimes/new1"}' }] }, { CLAUDE_PLUGIN_DATA: d });
-  runHook("hook-colab-ledger.mjs", { session_id: "S", tool_name: `${KIT}create_runtime`, tool_input: {}, tool_response: "FAILED_PRECONDITION: too many runtimes: runtimes/users-own" }, { CLAUDE_PLUGIN_DATA: d });
-  assert.deepEqual(readLedger(d).runtimes.map((r) => r.name), ["runtimes/new1"]);
-  assert.equal(readLedger(d).runtimes[0].sessionId, "S");
-  runHook("hook-colab-ledger.mjs", { session_id: "S", tool_name: `${KIT}delete_runtime`, tool_input: { name: "runtimes/new1" }, tool_response: "UNAVAILABLE: try again" }, { CLAUDE_PLUGIN_DATA: d });
-  assert.equal(readLedger(d).runtimes.length, 1, "a failed delete must stay on record");
-  runHook("hook-colab-ledger.mjs", { session_id: "S", tool_name: `${KIT}delete_runtime`, tool_input: { name: "runtimes/new1", allowMissing: true }, tool_response: [{ type: "text", text: "{}" }] }, { CLAUDE_PLUGIN_DATA: d });
-  assert.equal(readLedger(d).runtimes.length, 0);
+  const r = runHook("hook-spend-gate.mjs", { session_id: "S", tool_name: `${KIT}create_runtime`, tool_input: { runtimeId: "kit-aaaa1111", runtime: { runtimeSpec: { accelerator: "T4" } } } }, { CLAUDE_PLUGIN_DATA: d });
+  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, "ask");
+  const [e] = readLedger(d).runtimes;
+  assert.equal(e.name, "runtimes/kit-aaaa1111");
+  assert.equal(e.status, "pending");
+  assert.equal(e.sessionId, "S");
+});
+
+test("hook: post-tool marks creates, keeps failed creates pending, drops only successful deletes", () => {
+  const d = tmp();
+  const post = (tool, tool_input, tool_response) => runHook("hook-colab-post.mjs", { session_id: "S", tool_name: `${KIT}${tool}`, tool_input, tool_response }, { CLAUDE_PLUGIN_DATA: d });
+  post("create_runtime", { runtimeId: "kit-ok000001", runtime: { runtimeSpec: { accelerator: "T4" } } }, [{ type: "text", text: '{"name":"runtimes/kit-ok000001"}' }]);
+  post("create_runtime", { runtimeId: "kit-slow0001" }, "DEADLINE_EXCEEDED: still creating");
+  post("create_runtime", {}, "FAILED_PRECONDITION: too many runtimes: runtimes/users-own");
+  const byName = Object.fromEntries(readLedger(d).runtimes.map((r) => [r.name, r.status]));
+  assert.deepEqual(byName, { "runtimes/kit-ok000001": "created", "runtimes/kit-slow0001": "pending" });
+  post("delete_runtime", { name: "runtimes/kit-ok000001" }, "UNAVAILABLE: try again");
+  assert.equal(readLedger(d).runtimes.length, 2, "a failed delete must stay on record");
+  post("delete_runtime", { name: "runtimes/kit-ok000001", allowMissing: true }, [{ type: "text", text: "{}" }]);
+  assert.deepEqual(readLedger(d).runtimes.map((r) => r.name), ["runtimes/kit-slow0001"]);
+});
+
+test("hook: post-tool hides runtime tokens from Claude", () => {
+  const d = tmp();
+  const resp = [{ type: "text", text: JSON.stringify({ runtimes: [{ name: "runtimes/x", connectionInfo: { url: "https://r", token: "LIVE-TOKEN" } }] }) }];
+  const r = runHook("hook-colab-post.mjs", { session_id: "S", tool_name: `${KIT}list_runtimes`, tool_input: {}, tool_response: resp }, { CLAUDE_PLUGIN_DATA: d });
+  const out = JSON.parse(r.stdout).hookSpecificOutput;
+  assert.equal(out.hookEventName, "PostToolUse");
+  assert.doesNotMatch(JSON.stringify(out.updatedToolOutput), /LIVE-TOKEN/);
+  const quiet = runHook("hook-colab-post.mjs", { session_id: "S", tool_name: `${KIT}list_sessions`, tool_input: {}, tool_response: [{ type: "text", text: "{}" }] }, { CLAUDE_PLUGIN_DATA: d });
+  assert.equal(quiet.stdout, "");
+});
+
+test("ledger survives many sessions writing at once", async () => {
+  const d = tmp();
+  const { spawn } = await import("node:child_process");
+  const one = (i) => new Promise((resolve) => {
+    const c = spawn(process.execPath, [path.join(ROOT, "scripts", "hook-spend-gate.mjs")], { env: { ...process.env, CLAUDE_PLUGIN_DATA: d } });
+    c.on("exit", resolve);
+    c.stdin.end(JSON.stringify({ session_id: `S${i}`, tool_name: `${KIT}create_runtime`, tool_input: { runtimeId: `kit-par${String(i).padStart(5, "0")}`, runtime: {} } }));
+  });
+  await Promise.all(Array.from({ length: 12 }, (_, i) => one(i)));
+  removeRuntimes(d, ["runtimes/kit-par00003"]);
+  assert.equal(readLedger(d).runtimes.length, 11);
+});
+
+test("hook: session end tries this session's pending and created runtimes", () => {
+  const d = tmp();
+  addRuntime(d, { name: "runtimes/kit-pend0001", sessionId: "S", status: "pending" });
+  runHook("hook-session-end.mjs", { session_id: "S" }, { CLAUDE_PLUGIN_DATA: d });
+  assert.match(fs.readFileSync(path.join(d, "cleanup.log"), "utf8"), /runtimes\/kit-pend0001/);
 });
 
 test("hook: session start warns about runtimes from other sessions only", () => {
@@ -252,5 +321,67 @@ test("no script writes the access token to the plugin data folder", () => {
   const d = tmp();
   addRuntime(d, { name: "runtimes/x", sessionId: "S" });
   runHook("hook-session-end.mjs", { session_id: "S" }, { CLAUDE_PLUGIN_DATA: d });
-  for (const f of fs.readdirSync(d)) assert.doesNotMatch(fs.readFileSync(path.join(d, f), "utf8"), /ya29\.|Bearer /);
+  const files = fs.readdirSync(d, { recursive: true }).map((f) => path.join(d, f)).filter((f) => fs.statSync(f).isFile());
+  assert.ok(files.length > 0);
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /ya29\.|Bearer /);
+});
+
+test("a broken Colab download leaves an existing file untouched; a full one replaces it", async () => {
+  const http = await import("node:http");
+  const { downloadFrom } = await import("../scripts/colab-files.mjs");
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { "Content-Length": "1000" });
+    if (req.url.endsWith("/broken")) { res.write("x".repeat(100)); setTimeout(() => res.destroy(), 20); }
+    else res.end("y".repeat(1000));
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const c = { base: `http://127.0.0.1:${server.address().port}`, headers: { "X-Colab-Runtime-Proxy-Token": "t" } };
+  const d = tmp();
+  const target = path.join(d, "out", "model.bin");
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, "OLD");
+  try {
+    await assert.rejects(downloadFrom(c, "content/broken", target), (e) => e.code === "DOWNLOAD" && /left unchanged/.test(e.message));
+    assert.equal(fs.readFileSync(target, "utf8"), "OLD");
+    assert.deepEqual(fs.readdirSync(path.dirname(target)), ["model.bin"]); // no .partial left behind
+    const ok = await downloadFrom(c, "content/full", target);
+    assert.equal(ok.bytes, 1000);
+    assert.equal(fs.readFileSync(target, "utf8"), "y".repeat(1000));
+  } finally {
+    server.close();
+  }
+});
+
+test("gate: an identical create retry skips the prompt only after the first call really ran", () => {
+  const d = tmp();
+  const create = { session_id: "S", tool_name: `${KIT}create_runtime`, tool_input: { runtimeId: "kit-retry001", requestId: "r1", runtime: {} } };
+  // 1st attempt: user declines -> no post event fires
+  assert.equal(JSON.parse(runHook("hook-spend-gate.mjs", create, { CLAUDE_PLUGIN_DATA: d }).stdout).hookSpecificOutput.permissionDecision, "ask");
+  // retry after a decline must ask again
+  assert.equal(JSON.parse(runHook("hook-spend-gate.mjs", create, { CLAUDE_PLUGIN_DATA: d }).stdout).hookSpecificOutput.permissionDecision, "ask");
+  // approved this time, but Colab timed out -> PostToolUseFailure
+  runHook("hook-colab-post.mjs", { ...create, hook_event_name: "PostToolUseFailure", error: "DEADLINE_EXCEEDED" }, { CLAUDE_PLUGIN_DATA: d });
+  const [e] = readLedger(d).runtimes;
+  assert.equal(e.status, "pending");
+  assert.equal(e.ran, true);
+  // the identical retry now costs nothing extra -> no prompt
+  assert.equal(runHook("hook-spend-gate.mjs", create, { CLAUDE_PLUGIN_DATA: d }).stdout, "");
+  // a different session must still be asked
+  assert.equal(JSON.parse(runHook("hook-spend-gate.mjs", { ...create, session_id: "OTHER" }, { CLAUDE_PLUGIN_DATA: d }).stdout).hookSpecificOutput.permissionDecision, "ask");
+});
+
+test("session end keeps a young pending record that Colab does not list yet", async () => {
+  const { mayStillBeCreating } = await import("../scripts/lib/ledger.mjs");
+  assert.equal(mayStillBeCreating({ status: "pending", createdAt: new Date().toISOString() }), true);
+  assert.equal(mayStillBeCreating({ status: "pending", createdAt: "2026-01-01T00:00:00Z" }), false);
+  assert.equal(mayStillBeCreating({ status: "created", createdAt: new Date().toISOString() }), false);
+});
+
+test("a create that Colab refuses outright (no capacity) leaves no record behind", () => {
+  const d = tmp();
+  const create = { session_id: "S", tool_name: `${KIT}create_runtime`, tool_input: { runtimeId: "kit-nocap001", runtime: {} } };
+  runHook("hook-spend-gate.mjs", create, { CLAUDE_PLUGIN_DATA: d });
+  assert.equal(readLedger(d).runtimes.length, 1);
+  runHook("hook-colab-post.mjs", { ...create, hook_event_name: "PostToolUseFailure", error: "FAILED_PRECONDITION: no capacity for A100" }, { CLAUDE_PLUGIN_DATA: d });
+  assert.equal(readLedger(d).runtimes.length, 0);
 });

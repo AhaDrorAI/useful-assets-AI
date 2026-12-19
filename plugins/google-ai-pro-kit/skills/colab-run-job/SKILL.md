@@ -22,16 +22,16 @@ Show that estimate and ask for a clear yes before creating anything. The kit's s
 ## 3. Start
 
 1. Call `list_runtimes`. Reuse a runtime only if the kit created it in this session for this job. Runtimes the user opened in the browser stay untouched.
-2. Call `create_runtime` with the chosen `runtime.runtimeSpec` and a **new UUID** as `requestId`. Keep the UUID.
+2. Call `create_runtime` with the chosen `runtime.runtimeSpec`, a **new UUID** as `requestId`, and a `runtimeId` you choose: `kit-` plus 8 random lowercase hex characters (e.g. `kit-3f9a1c7e`). Keep both. The kit records `runtimes/<runtimeId>` before the call runs, so the runtime is cleaned up even if the create times out and the session ends. Without a valid `runtimeId` the kit refuses the call.
    - `DEADLINE_EXCEEDED`: the runtime is still being created. Repeat the **identical** call (same `requestId`); it waits for the same runtime.
    - `FAILED_PRECONDITION`: no capacity, compute units used up, or too many runtimes. Stop and offer the fallback spec or a later time. Retry only on a yes.
    - `RESOURCE_EXHAUSTED`: rate limit, nothing was created. Wait ~30 s and retry once.
-3. Record the runtime name (`runtimes/…`). From here on, teardown applies.
+3. The runtime name is `runtimes/<runtimeId>`. From the moment of the first create call, teardown applies, even if the create failed or timed out: Colab may still finish creating it.
 4. Call `create_session` on it.
 
 ## 4. Inputs
 
-- Larger files: upload with the kit script, which keeps the runtime's access token out of chat:
+- Larger files: upload with the kit script. It fetches the runtime's access token itself; the kit hides that token in every Colab tool result, so you never see or need it:
   ```
   node "${CLAUDE_PLUGIN_ROOT}/scripts/colab-files.mjs" upload --data "${CLAUDE_PLUGIN_DATA}" runtimes/ID LOCAL_FILE /content/NAME
   ```

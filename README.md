@@ -91,3 +91,7 @@ An English pattern list does not fire on Hebrew, so running it on Hebrew would r
 - [AI-assisted research project workflow](guides/research-project-workflow/README.md) · [Hebrew guide](guides/research-project-workflow/GUIDE.he.md)
 
 Maintainers: [docs/maintaining.md](docs/maintaining.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

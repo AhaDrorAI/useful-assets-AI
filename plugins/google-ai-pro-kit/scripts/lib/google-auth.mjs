@@ -174,7 +174,7 @@ export async function googleHeaders(server, { dataDir, fetchImpl, tokenUrl, adc 
     throw new KitError(
       "NO_PROJECT",
       "No Google Cloud project is set for quota and billing.",
-      "run /google-ai-pro-kit:kit-setup, or in your own terminal: gcloud auth application-default set-quota-project YOUR_PROJECT_ID",
+      "run /google-ai-pro-kit:kit-setup (step 4 saves the project)",
     );
   }
   const { token, scopes } = await getAccessToken({ adc, fetchImpl, tokenUrl });

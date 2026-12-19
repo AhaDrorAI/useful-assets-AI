@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readStdinJson } from "./lib/hook-io.mjs";
-import { readLedger, removeRuntimes } from "./lib/ledger.mjs";
+import { readLedger, removeRuntimes, mayStillBeCreating } from "./lib/ledger.mjs";
 import { deleteRuntime } from "./lib/colab-rest.mjs";
 
 const dataDir = process.env.CLAUDE_PLUGIN_DATA;
@@ -27,7 +27,10 @@ try {
     const done = [];
     results.forEach((res, i) => {
       const name = mine[i].name;
-      if (res.status === "fulfilled") {
+      if (res.status === "fulfilled" && res.value === "gone" && mayStillBeCreating(mine[i])) {
+        // Colab may still be creating it; keep the record so the next session warns.
+        log(`session-end not-found-yet (create may still be running) ${name}`);
+      } else if (res.status === "fulfilled") {
         done.push(name);
         log(`session-end ${res.value} ${name}`);
       } else {

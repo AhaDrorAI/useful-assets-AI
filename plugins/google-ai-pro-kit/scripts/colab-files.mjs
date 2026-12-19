@@ -15,6 +15,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { dataDirFrom, fail, KitError } from "./lib/google-auth.mjs";
 import { getRuntime } from "./lib/colab-rest.mjs";
+import { fileURLToPath } from "node:url";
 
 const CHUNK = 24 * 1024 * 1024; // raw bytes per request; base64 makes it ~32 MB
 
@@ -79,20 +80,37 @@ async function upload(runtime, local, remote, dataDir) {
   return { uploaded: path.resolve(local), to: "/" + rel, bytes: stat.size };
 }
 
-async function download(runtime, remote, local, dataDir) {
-  const rel = remoteRel(remote);
-  const c = await connection(runtime, dataDir);
+/** Stream {base}/files/{rel} to local; the target changes only on success. */
+export async function downloadFrom(c, rel, local, { timeoutMs = 600000 } = {}) {
   const res = await fetch(`${c.base}/files/${rel.split("/").map(encodeURIComponent).join("/")}`, {
     headers: c.headers,
-    signal: AbortSignal.timeout(600000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new KitError("DOWNLOAD", `Download of /${rel} failed (HTTP ${res.status}).`);
-  fs.mkdirSync(path.dirname(path.resolve(local)), { recursive: true });
-  await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(local));
-  return { downloaded: "/" + rel, to: path.resolve(local), bytes: fs.statSync(local).size };
+  // Write to a temporary file beside the target and rename it into place only
+  // when the transfer is complete, so a broken download never damages an
+  // existing file at that path.
+  const dest = path.resolve(local);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const tmp = `${dest}.${process.pid}.${Date.now()}.partial`;
+  try {
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tmp, { flags: "wx" }));
+    fs.renameSync(tmp, dest);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch {}
+    throw new KitError("DOWNLOAD", `Download of /${rel} broke off (${e.message}); ${dest} was left unchanged.`);
+  }
+  return { downloaded: "/" + rel, to: dest, bytes: fs.statSync(dest).size };
 }
 
-try {
+async function download(runtime, remote, local, dataDir) {
+  const rel = remoteRel(remote);
+  return downloadFrom(await connection(runtime, dataDir), rel, local);
+}
+
+const norm = (p) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
+const isMain = !!process.argv[1] && norm(process.argv[1]) === norm(fileURLToPath(import.meta.url));
+if (isMain) try {
   const [cmd, runtime, a, b] = positional(process.argv.slice(2));
   const dataDir = dataDirFrom(process.argv);
   if (!runtime || !a || !b) throw new KitError("USAGE", "Usage: colab-files.mjs upload|download --data <dir> <runtimes/id> <from> <to>");

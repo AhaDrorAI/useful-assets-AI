@@ -9,6 +9,7 @@
   },
   "homepage": "https://github.com/AhaDrorAI/useful-assets-AI/tree/main/plugins/google-ai-pro-kit",
   "repository": "https://github.com/AhaDrorAI/useful-assets-AI",
+  "license": "MIT",
   "keywords": [
     "google",
     "gemini",

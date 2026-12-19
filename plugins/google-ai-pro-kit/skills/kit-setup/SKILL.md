@@ -5,7 +5,7 @@ description: Set up or repair google-ai-pro-kit — Google sign-in, Cloud projec
 
 # Set up google-ai-pro-kit
 
-Goal: every check in the kit doctor reads OK. Work through the steps in order and skip any step the doctor already shows as OK.
+Goal: every check in the kit doctor reads OK. Work through the steps in order and skip any step the doctor already shows as OK, except step 9, which always needs the user's confirmation.
 
 The user does the parts that touch secrets or money themselves, in their own browser or terminal: the Google sign-in, the Gemini key, billing. You run the rest. No key, token or password ever appears in chat or in a file you write.
 
@@ -45,10 +45,15 @@ Done when the doctor shows `google-token` OK and `google-scopes` OK.
 
 ## 4. Choose the Google Cloud project
 
-Use one project for everything: quota, billing and the Gemini credit. Recommend the **"Default Gemini Project"** that AI Studio created, if it exists. List the projects with `gcloud projects list`. Confirm the project ID with the user, then run:
+Use one project for everything: quota, billing and the Gemini credit. Recommend the **"Default Gemini Project"** that AI Studio created, if it exists. List the projects with the kit's own sign-in; the gcloud command line itself is not signed in by step 3, so `gcloud projects list` would fail:
 
 ```
-gcloud auth application-default set-quota-project PROJECT_ID
+node "${CLAUDE_PLUGIN_ROOT}/scripts/kit-project.mjs" list
+```
+
+Confirm the project ID with the user, then save it as the kit's project:
+
+```
 node "${CLAUDE_PLUGIN_ROOT}/scripts/kit-config.mjs" --data "${CLAUDE_PLUGIN_DATA}" set-project PROJECT_ID
 ```
 
@@ -59,10 +64,12 @@ Done when the doctor shows `quota-project` with that ID.
 Ask once ("Turn on the Colab and Gemini Notebook APIs in PROJECT_ID? They are free to enable."), then run:
 
 ```
-gcloud services enable colaboratory.googleapis.com notebook.googleapis.com --project PROJECT_ID
+node "${CLAUDE_PLUGIN_ROOT}/scripts/kit-project.mjs" enable PROJECT_ID
 ```
 
-Done when both `api:` lines read ENABLED.
+Done when both `api:` lines in the doctor read ENABLED.
+
+If `kit-project.mjs` is refused in step 4 or 5, use gcloud instead. The user first signs the command line in, in their own terminal, with the same account: `gcloud auth login`. Then: `gcloud projects list`, and `gcloud services enable colaboratory.googleapis.com notebook.googleapis.com --project PROJECT_ID`.
 
 ## 6. Gemini Notebook, one-time visit
 
@@ -92,15 +99,18 @@ macOS/Linux: `curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-
 
 Done when `gemini-api --version` prints 0.8.0 or newer.
 
-## 9. Store the Gemini key
+## 9. Store the Gemini key, from the right project
 
-The user runs this in **their own terminal window**, not in chat:
+Do this step even when the doctor already shows a key. The doctor can only see that **a** key is stored, not which project it belongs to. A key from another project bills that project's account, not the AI Pro credit.
 
-```
-gemini-api auth login
-```
+1. Ask the user to open aistudio.google.com/api-keys and check that the key they use belongs to the project from step 4 (the page lists the project next to each key).
+2. If it does not, or they are unsure, they run this in **their own terminal window**, not in chat, and pick or create a key in the step-4 project:
+   ```
+   gemini-api auth login
+   ```
+   It checks the key and saves it to the OS keychain, replacing the old one.
 
-It opens AI Studio, lets them create or copy a key from the project in step 4, checks the key, and saves it to the OS keychain. When they say it's done, check with the doctor. Done when `gemini-api-key` reads stored.
+Done when the user confirms the stored key is from the step-4 project and the doctor shows `gemini-api-key` stored.
 
 ## 10. Connect and confirm
 
